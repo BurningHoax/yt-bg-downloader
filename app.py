@@ -11,7 +11,13 @@ from core.engine import add_job, list_jobs
 
 cfg = load_config()
 gate = threading.Semaphore(cfg["max_jobs"])
-ui_file = ROOT / "static" / "index.html"
+static_dir = ROOT / "static"
+
+STATIC_FILES = {
+    "/": ("index.html", "text/html; charset=utf-8"),
+    "/style.css": ("style.css", "text/css; charset=utf-8"),
+    "/app.js": ("app.js", "application/javascript; charset=utf-8"),
+}
 
 
 class AppHandler(BaseHTTPRequestHandler):
@@ -37,12 +43,14 @@ class AppHandler(BaseHTTPRequestHandler):
         return urlparse(origin).hostname in {"127.0.0.1", "localhost"}
 
     def do_GET(self):
-        if self.path == "/":
-            if not ui_file.exists():
-                self.send_json({"status": "Server running. Add static/index.html next."})
+        if self.path in STATIC_FILES:
+            filename, mime = STATIC_FILES[self.path]
+            target = static_dir / filename
+            if not target.exists():
+                self.send_json({"error": f"Missing {filename}"}, 404)
                 return
-            self.send_headers("text/html; charset=utf-8")
-            self.wfile.write(ui_file.read_bytes())
+            self.send_headers(mime)
+            self.wfile.write(target.read_bytes())
         elif self.path == "/api/meta":
             self.send_json(info())
         elif self.path == "/api/jobs":

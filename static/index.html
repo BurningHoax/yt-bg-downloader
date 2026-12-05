@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>yt-bg-downloader</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div>
+        <h1 id="title">yt-bg-downloader</h1>
+        <p class="subtitle">Paste any supported video link to download in background</p>
+      </div>
+      <button class="folder-btn" id="folderBtn">Downloads Folder</button>
+    </header>
+
+    <div class="input-row">
+      <input id="urlInput" type="text" placeholder="https://..." autofocus />
+      <button class="dl-btn" id="dlBtn">Download</button>
+    </div>
+    <p class="error-msg" id="err"></p>
+
+    <section id="jobList" class="job-list"></section>
+
+    <footer id="footer"></footer>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

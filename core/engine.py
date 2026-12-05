@@ -11,6 +11,7 @@ from core.config import COOKIES, DOWNLOADS
 jobs = {}
 lock = threading.Lock()
 speed_pattern = re.compile(r"^\d+[KMG]?$", re.IGNORECASE)
+percent_pattern = re.compile(r"\[download\]\s+(\d+(?:\.\d+)?)%")
 
 
 def check_url(raw):
@@ -65,7 +66,7 @@ def start_process(cmd):
 
 def download_worker(job_id, url, cfg, gate):
     with gate:
-        set_job(job_id, status="running", log="Starting...")
+        set_job(job_id, status="running", progress=0, log="Starting...")
 
         cmd = [
             "yt-dlp",
@@ -86,7 +87,7 @@ def download_worker(job_id, url, cfg, gate):
 
         for step, auth in enumerate(attempts, 1):
             label = "no cookies" if not auth else auth[-1]
-            set_job(job_id, log=f"Try {step}/{len(attempts)}: {label}...")
+            set_job(job_id, progress=0, log=f"Try {step}/{len(attempts)}: {label}...")
 
             try:
                 proc = start_process(cmd + auth + ["--", url])
@@ -95,15 +96,20 @@ def download_worker(job_id, url, cfg, gate):
                 return
 
             lines = []
+            current_pct = 0
             for line in proc.stdout:
                 text = line.strip()
-                if text:
-                    lines.append(text)
-                    set_job(job_id, log=f"[{label}]\n" + "\n".join(lines[-5:]))
+                if not text:
+                    continue
+                lines.append(text)
+                match = percent_pattern.search(text)
+                if match:
+                    current_pct = min(100, int(float(match.group(1))))
+                set_job(job_id, progress=current_pct, log=f"[{label}] {lines[-1]}")
 
             proc.wait()
             if proc.returncode == 0:
-                set_job(job_id, status="done", log=f"Done ({label}). Saved in downloads/.")
+                set_job(job_id, status="done", progress=100, log=f"Saved in downloads/ ({label})")
                 return
 
             output = "\n".join(lines).lower()
@@ -117,7 +123,7 @@ def download_worker(job_id, url, cfg, gate):
 def add_job(raw_url, cfg, gate):
     url = check_url(raw_url)
     job_id = uuid.uuid4().hex[:8]
-    job = {"id": job_id, "url": url, "status": "queued", "log": "Waiting..."}
+    job = {"id": job_id, "url": url, "status": "queued", "progress": 0, "log": "Waiting..."}
 
     with lock:
         jobs[job_id] = job
