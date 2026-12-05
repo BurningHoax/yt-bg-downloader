@@ -50,6 +50,23 @@ def list_jobs():
     with lock:
         return list(reversed(list(jobs.values())))
 
+def remove_job(job_id):
+    with lock:
+        job = jobs.get(job_id)
+        if not job:
+            return False
+        if job["status"] in {"done", "error"}:
+            del jobs[job_id]
+            return True
+        return False
+
+
+def clear_finished():
+    with lock:
+        finished = [jid for jid, job in jobs.items() if job["status"] in {"done", "error"}]
+        for jid in finished:
+            del jobs[jid]
+        return len(finished)
 
 def start_process(cmd):
     flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0

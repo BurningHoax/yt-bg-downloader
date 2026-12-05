@@ -44,17 +44,39 @@ async function openFolder() {
   await fetch("/api/open-downloads", { method: "POST" });
 }
 
+async function dismissJob(id) {
+  await fetch("/api/dismiss", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id })
+  });
+  refreshJobs();
+}
+
 async function refreshJobs() {
   const res = await fetch("/api/jobs");
   const data = await res.json();
+  const finishedCount = data.jobs.filter(j => j.status === "done" || j.status === "error").length;
 
-  jobList.innerHTML = data.jobs.map(job => {
+  const clearBar = finishedCount > 1
+    ? `<div class="clear-bar"><button class="clear-btn" data-dismiss="all">Clear finished (${finishedCount})</button></div>`
+    : "";
+
+  jobList.innerHTML = clearBar + data.jobs.map(job => {
     const pct = Number(job.progress) || 0;
+    const canDismiss = job.status === "done" || job.status === "error";
+    const closeBtn = canDismiss
+      ? `<button class="dismiss-btn" data-dismiss="${escapeHtml(job.id)}" title="Dismiss">&times;</button>`
+      : "";
+
     return `
       <div class="job-card">
         <div class="job-top">
           <div class="job-url" title="${escapeHtml(job.url)}">${escapeHtml(job.url)}</div>
-          <span class="badge ${escapeHtml(job.status)}">${escapeHtml(job.status)}</span>
+          <div class="job-actions">
+            <span class="badge ${escapeHtml(job.status)}">${escapeHtml(job.status)}</span>
+            ${closeBtn}
+          </div>
         </div>
         <div class="progress-track">
           <div class="progress-fill ${escapeHtml(job.status)}" style="width: ${pct}%"></div>
@@ -67,6 +89,11 @@ async function refreshJobs() {
     `;
   }).join("");
 }
+
+jobList.addEventListener("click", e => {
+  const btn = e.target.closest("[data-dismiss]");
+  if (btn) dismissJob(btn.dataset.dismiss);
+});
 
 dlBtn.addEventListener("click", submitLink);
 folderBtn.addEventListener("click", openFolder);

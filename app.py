@@ -7,7 +7,7 @@ from urllib.parse import urlparse
 
 from core.branding import APP_NAME, BANNER, HANDLE, info
 from core.config import DOWNLOADS, ROOT, load_config
-from core.engine import add_job, list_jobs
+from core.engine import add_job, clear_finished, list_jobs, remove_job
 
 cfg = load_config()
 gate = threading.Semaphore(cfg["max_jobs"])
@@ -85,6 +85,22 @@ class AppHandler(BaseHTTPRequestHandler):
                 subprocess.Popen(["xdg-open", str(DOWNLOADS)])
             self.send_json({"ok": True})
 
+        elif self.path == "/api/dismiss":
+            size = int(self.headers.get("Content-Length", 0))
+            if size <= 0 or size > 1024:
+                self.send_json({"error": "Invalid request."}, 400)
+                return
+
+            try:
+                body = json.loads(self.rfile.read(size).decode("utf-8"))
+                job_id = str(body.get("id", "")).strip()
+                if job_id == "all":
+                    clear_finished()
+                else:
+                    remove_job(job_id)
+                self.send_json({"ok": True})
+            except json.JSONDecodeError:
+                self.send_json({"error": "Invalid JSON."}, 400)
         else:
             self.send_json({"error": "Not found"}, 404)
 
