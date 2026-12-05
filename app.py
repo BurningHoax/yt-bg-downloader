@@ -107,8 +107,13 @@ class AppHandler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     print(BANNER)
+    try:
+        server = ThreadingHTTPServer((cfg["host"], cfg["port"]), AppHandler)
+    except OSError:
+        print(f"Already running at http://{cfg['host']}:{cfg['port']}")
+        raise SystemExit(0)
+
     print(f"Running at http://{cfg['host']}:{cfg['port']}")
-    server = ThreadingHTTPServer((cfg["host"], cfg["port"]), AppHandler)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
