@@ -45,11 +45,10 @@ python setup_check.py
 *(On Mac or Linux, use `python3 setup_check.py`.)*
 
 If `yt-dlp` or `ffmpeg` is missing, it will offer to install them automatically using `winget` (Windows) or `brew` (Mac). **Restart your terminal** once that finishes so your system PATH updates.
-
 ### 3. Start it in the background
 
 * **Windows:**
-  Double-click **`start_windows.vbs`**. Nothing will pop up on screen—it runs silently in the background.
+  Double-click **`start_windows.vbs`**. It starts the downloader silently in the background and automatically opens the UI in your browser.
   * *Want it to start automatically when Windows boots?* Right-click `start_windows.vbs` → **Create shortcut**, press `Win + R`, type `shell:startup`, press Enter, and move the shortcut inside.
 
 * **Mac / Linux:**
@@ -61,7 +60,7 @@ If `yt-dlp` or `ffmpeg` is missing, it will offer to install them automatically 
 *(Want to see terminal logs for debugging? Run `python app.py` directly instead of the background launcher.)*
 
 ### 4. Download videos
-1. Open **`http://127.0.0.1:8765`** in your browser (bookmark it for quick access).
+1. Your browser will automatically open **`[http://127.0.0.1:8765](http://127.0.0.1:8765)`** (bookmark it in case you close the tab and want to reopen it later).
 2. Paste any supported video URL and click **Download** (or press **Enter**).
 3. Track live progress in the queue, dismiss finished cards with **×**, or click **Downloads Folder** to open `downloads/` directly.
 
