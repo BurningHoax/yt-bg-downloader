@@ -2,7 +2,7 @@ APP_NAME = "yt-bg-downloader"
 APP_VERSION = "1.0.0"
 AUTHOR_NAME = "Nishant Kumar"
 AUTHOR_HANDLE = "BurningHoax"
-REPO_URL = ""
+REPO_URL = "https://github.com/BurningHoax/yt-bg-downloader"
 
 SIGNATURE_BANNER = f"""
 ==================================================
