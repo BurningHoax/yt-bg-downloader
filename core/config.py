@@ -1,54 +1,50 @@
 import json
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-DOWNLOAD_DIR = BASE_DIR / "downloads"
-COOKIE_DIR = BASE_DIR / "cookies"
-CONFIG_FILE = BASE_DIR / "config.json"
+ROOT = Path(__file__).resolve().parent.parent
+DOWNLOADS = ROOT / "downloads"
+COOKIES = ROOT / "cookies"
+CONFIG_PATH = ROOT / "config.json"
 
-# This to Ensure runtime directories exist safely, hope so...
-DOWNLOAD_DIR.mkdir(exist_ok=True)
-COOKIE_DIR.mkdir(exist_ok=True)
+DOWNLOADS.mkdir(exist_ok=True)
+COOKIES.mkdir(exist_ok=True)
 
-ALLOWED_BROWSERS = {"auto", "firefox", "chrome", "edge", "brave", "safari", "none"}
-ALLOWED_FORMATS = {"mp4", "mkv", "webm"}
+BROWSERS = {"auto", "firefox", "chrome", "edge", "brave", "safari", "none"}
+FORMATS = {"mp4", "mkv", "webm"}
 
-DEFAULT_CONFIG = {
+DEFAULTS = {
     "host": "127.0.0.1",
     "port": 8765,
-    "preferred_browser": "auto",
-    "merge_format": "mp4",
-    "max_concurrent_jobs": 2,
-    "rate_limit": ""  # Optional, for like "5M" to cap download speed
+    "browser": "auto",
+    "format": "mp4",
+    "max_jobs": 2,
+    "speed_limit": "",
 }
 
-def load_config() -> dict:
-    if not CONFIG_FILE.exists():
-        CONFIG_FILE.write_text(json.dumps(DEFAULT_CONFIG, indent=2), encoding="utf-8")
-        return DEFAULT_CONFIG.copy()
+def load_config():
+    if not CONFIG_PATH.exists():
+        CONFIG_PATH.write_text(json.dumps(DEFAULTS, indent=2), encoding="utf-8")
+        return DEFAULTS.copy()
 
     try:
-        user_cfg = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+        saved = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
     except json.JSONDecodeError:
-        return DEFAULT_CONFIG.copy()
+        return DEFAULTS.copy()
 
-    cfg = DEFAULT_CONFIG.copy()
-    cfg.update(user_cfg)
+    cfg = DEFAULTS.copy()
+    cfg.update(saved)
 
-    if cfg["preferred_browser"] not in ALLOWED_BROWSERS:
-        cfg["preferred_browser"] = "auto"
+    if cfg["browser"] not in BROWSERS:
+        cfg["browser"] = "auto"
+    if cfg["format"] not in FORMATS:
+        cfg["format"] = "mp4"
 
-    if cfg["merge_format"] not in ALLOWED_FORMATS:
-        cfg["merge_format"] = "mp4"
-
-    # Lil Security to Always lock to localhost loopback
+    # Keep server local-only and cap active downloads to protect CPU/RAM
     cfg["host"] = "127.0.0.1"
-
-    # This block for Stability - Clamp concurrent downloads between 1 and 4
     try:
-        jobs = int(cfg.get("max_concurrent_jobs", 2))
+        limit = int(cfg.get("max_jobs", 2))
     except (ValueError, TypeError):
-        jobs = 2
-    cfg["max_concurrent_jobs"] = max(1, min(jobs, 4))
+        limit = 2
+    cfg["max_jobs"] = max(1, min(limit, 4))
 
     return cfg
