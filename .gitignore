@@ -1,0 +1,10 @@
+# User data & sensitive credentials
+downloads/
+cookies/
+config.json
+
+# Python & local binaries
+__pycache__/
+*.pyc
+.venv/
+bin/
