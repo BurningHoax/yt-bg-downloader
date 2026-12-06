@@ -8,3 +8,8 @@ __pycache__/
 *.pyc
 .venv/
 bin/
+build/
+dist/
+release/
+*.spec
+version_info.txt
