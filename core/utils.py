@@ -17,9 +17,10 @@ def check_url(raw):
         raise ValueError("Only http or https links work.")
     return url
 
-
 def clean_name(raw):
-    return re.sub(r'[<>:"/\\|?*\x00-\x1f]', "", raw).strip(" .")[:120]
+    cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "", raw).strip(" .")
+    cleaned = re.sub(r"\.(mp4|mkv|webm|mp3|m4a|mov|avi)$", "", cleaned, flags=re.I)
+    return cleaned.strip(" .")[:120]
 
 
 def valid_speed(raw):
@@ -54,3 +55,4 @@ def delete_partials(prefix):
                 item.unlink()
             except OSError:
                 pass
+            

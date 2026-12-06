@@ -56,6 +56,10 @@ def _run_ytdlp(job_id, cmd, url, auth, label, extra=None):
     return proc.returncode == 0, "\n".join(lines).lower()
 
 
+def _check_abort(out):
+    return "drm" in out or "widevine" in out
+
+
 def _work(job_id, cfg, gate):
     if is_stopped(job_id):
         return
@@ -67,38 +71,57 @@ def _work(job_id, cfg, gate):
 
         update_job(job_id, status="running", log="Starting...")
         cmd = _base_cmd(job, cfg)
-        attempts = [[]] + cookie_steps(cfg["browser"])
 
-        for step, auth in enumerate(attempts, 1):
-            if is_stopped(job_id):
-                return
-            label = "no cookies" if not auth else auth[-1]
-            update_job(job_id, log=f"Try {step}/{len(attempts)}: {label}...")
+        # 1. Direct attempt without cookies
+        update_job(job_id, log="Try 1: direct extraction (no cookies)...")
+        try:
+            ok, out = _run_ytdlp(job_id, cmd, job["url"], [], "no cookies")
+        except FileNotFoundError:
+            update_job(job_id, status="error", log="yt-dlp is missing from PATH.")
+            return
 
-            try:
-                ok, out = _run_ytdlp(job_id, cmd, job["url"], auth, label)
-            except FileNotFoundError:
-                update_job(job_id, status="error", log="yt-dlp is missing from PATH.")
-                return
+        if is_stopped(job_id):
+            return
+        if ok:
+            update_job(job_id, status="done", progress=100, log=f"Saved in downloads/ ({job['format'].upper()})")
+            return
+        if _check_abort(out):
+            update_job(job_id, status="error", log="DRM protected video. Cannot download.")
+            return
 
+        # 2. DOM / srcdoc stream sniffing before cookie retries
+        update_job(job_id, log="Scanning page DOM for hidden stream...")
+        stream = sniff_stream(job["url"])
+        if is_stopped(job_id):
+            return
+        if stream:
+            update_job(job_id, log="Stream found. Downloading via yt-dlp...")
+            ok, out = _run_ytdlp(job_id, cmd, stream, [], "dom-sniffer", ["--referer", job["url"]])
             if is_stopped(job_id):
                 return
             if ok:
                 update_job(job_id, status="done", progress=100, log=f"Saved in downloads/ ({job['format'].upper()})")
                 return
-            if "drm" in out or "widevine" in out:
+            if _check_abort(out):
                 update_job(job_id, status="error", log="DRM protected video. Cannot download.")
                 return
 
-        if is_stopped(job_id):
-            return
+        # 3. Fallback to browser cookies if still blocked
+        cookies = cookie_steps(cfg["browser"])
+        for step, auth in enumerate(cookies, 1):
+            if is_stopped(job_id):
+                return
+            label = auth[-1]
+            update_job(job_id, log=f"Cookie retry {step}/{len(cookies)}: {label}...")
 
-        update_job(job_id, log="Scanning page DOM for hidden stream...")
-        stream = sniff_stream(job["url"])
-        if stream and not is_stopped(job_id):
-            ok, _ = _run_ytdlp(job_id, cmd, stream, [], "dom-sniffer", ["--referer", job["url"]])
-            if ok and not is_stopped(job_id):
+            ok, out = _run_ytdlp(job_id, cmd, job["url"], auth, label)
+            if is_stopped(job_id):
+                return
+            if ok:
                 update_job(job_id, status="done", progress=100, log=f"Saved in downloads/ ({job['format'].upper()})")
+                return
+            if _check_abort(out):
+                update_job(job_id, status="error", log="DRM protected video. Cannot download.")
                 return
 
         if not is_stopped(job_id):
