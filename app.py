@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 import threading
+import webview
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
@@ -116,17 +117,17 @@ class AppHandler(BaseHTTPRequestHandler):
         except (json.JSONDecodeError, ValueError) as err:
             self._json({"error": str(err)}, 400)
 
-
 if __name__ == "__main__":
     print(BANNER)
+    url = f"http://{cfg['host']}:{cfg['port']}"
     try:
         server = ThreadingHTTPServer((cfg["host"], cfg["port"]), AppHandler)
     except OSError:
-        print(f"Already running at http://{cfg['host']}:{cfg['port']}")
+        webview.create_window(APP_NAME, url, width=720, height=680, min_size=(540, 520))
+        webview.start()
         raise SystemExit(0)
 
-    print(f"Running at http://{cfg['host']}:{cfg['port']}")
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        server.server_close()
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    webview.create_window(APP_NAME, url, width=720, height=680, min_size=(540, 520))
+    webview.start()
+    server.server_close()
