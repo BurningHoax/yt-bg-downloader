@@ -17,9 +17,20 @@
     </header>
 
     <div class="input-row">
-      <input id="urlInput" type="text" placeholder="https://..." autofocus />
+      <input id="urlInput" type="text" placeholder="Paste video URL (https://...)" autofocus />
       <button class="dl-btn" id="dlBtn">Download</button>
     </div>
+
+    <div class="options-row">
+      <input id="nameInput" type="text" placeholder="Custom filename (optional)" />
+      <select id="formatSelect" title="Output format">
+        <option value="mp4">MP4 (Video)</option>
+        <option value="mkv">MKV (Video)</option>
+        <option value="webm">WEBM (Video)</option>
+        <option value="mp3">MP3 (Audio Only)</option>
+      </select>
+    </div>
+
     <p class="error-msg" id="err"></p>
 
     <section id="jobList" class="job-list"></section>

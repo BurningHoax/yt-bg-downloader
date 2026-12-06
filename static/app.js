@@ -1,4 +1,6 @@
 const urlInput = document.getElementById("urlInput");
+const nameInput = document.getElementById("nameInput");
+const formatSelect = document.getElementById("formatSelect");
 const errBox = document.getElementById("err");
 const jobList = document.getElementById("jobList");
 const dlBtn = document.getElementById("dlBtn");
@@ -21,13 +23,15 @@ async function loadBrand() {
 
 async function submitLink() {
   const url = urlInput.value.trim();
+  const filename = nameInput.value.trim();
+  const format = formatSelect.value;
   if (!url) return;
   errBox.textContent = "";
 
   const res = await fetch("/api/download", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ url })
+    body: JSON.stringify({ url, filename, format })
   });
 
   const data = await res.json();
@@ -37,6 +41,7 @@ async function submitLink() {
   }
 
   urlInput.value = "";
+  nameInput.value = "";
   refreshJobs();
 }
 
@@ -44,38 +49,55 @@ async function openFolder() {
   await fetch("/api/open-downloads", { method: "POST" });
 }
 
-async function dismissJob(id) {
-  await fetch("/api/dismiss", {
+async function sendAction(action, id = "") {
+  await fetch("/api/job-action", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ id })
+    body: JSON.stringify({ action, id })
   });
   refreshJobs();
+}
+
+function buildControls(job) {
+  const id = escapeHtml(job.id);
+  if (job.status === "running" || job.status === "queued") {
+    return `
+      <button class="ctrl-btn" data-action="pause" data-id="${id}">Pause</button>
+      <button class="ctrl-btn danger" data-action="cancel" data-id="${id}">Cancel</button>
+    `;
+  }
+  if (job.status === "paused") {
+    return `
+      <button class="ctrl-btn" data-action="resume" data-id="${id}">Resume</button>
+      <button class="ctrl-btn danger" data-action="cancel" data-id="${id}">Cancel</button>
+    `;
+  }
+  return `<button class="ctrl-btn" data-action="dismiss" data-id="${id}" title="Dismiss">&times;</button>`;
 }
 
 async function refreshJobs() {
   const res = await fetch("/api/jobs");
   const data = await res.json();
-  const finishedCount = data.jobs.filter(j => j.status === "done" || j.status === "error").length;
+  const finishedStatuses = new Set(["done", "error", "cancelled"]);
+  const finishedCount = data.jobs.filter(j => finishedStatuses.has(j.status)).length;
 
   const clearBar = finishedCount > 1
-    ? `<div class="clear-bar"><button class="clear-btn" data-dismiss="all">Clear finished (${finishedCount})</button></div>`
+    ? `<div class="clear-bar"><button class="clear-btn" data-action="clear">Clear finished (${finishedCount})</button></div>`
     : "";
 
   jobList.innerHTML = clearBar + data.jobs.map(job => {
     const pct = Number(job.progress) || 0;
-    const canDismiss = job.status === "done" || job.status === "error";
-    const closeBtn = canDismiss
-      ? `<button class="dismiss-btn" data-dismiss="${escapeHtml(job.id)}" title="Dismiss">&times;</button>`
-      : "";
+    const label = job.filename ? `${job.filename}.${job.format}` : job.url;
 
     return `
       <div class="job-card">
         <div class="job-top">
-          <div class="job-url" title="${escapeHtml(job.url)}">${escapeHtml(job.url)}</div>
+          <div class="job-title" title="${escapeHtml(job.url)}">
+            <span class="job-fmt">${escapeHtml(job.format)}</span>${escapeHtml(label)}
+          </div>
           <div class="job-actions">
             <span class="badge ${escapeHtml(job.status)}">${escapeHtml(job.status)}</span>
-            ${closeBtn}
+            ${buildControls(job)}
           </div>
         </div>
         <div class="progress-track">
@@ -91,14 +113,16 @@ async function refreshJobs() {
 }
 
 jobList.addEventListener("click", e => {
-  const btn = e.target.closest("[data-dismiss]");
-  if (btn) dismissJob(btn.dataset.dismiss);
+  const btn = e.target.closest("[data-action]");
+  if (btn) sendAction(btn.dataset.action, btn.dataset.id || "");
 });
 
 dlBtn.addEventListener("click", submitLink);
 folderBtn.addEventListener("click", openFolder);
-urlInput.addEventListener("keydown", e => {
-  if (e.key === "Enter") submitLink();
+[urlInput, nameInput].forEach(el => {
+  el.addEventListener("keydown", e => {
+    if (e.key === "Enter") submitLink();
+  });
 });
 
 loadBrand();
